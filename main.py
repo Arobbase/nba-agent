@@ -70,4 +70,7 @@ def send_to_discord(message):
         print(f"Erreur d'envoi : {response.status_code}")
 
 if __name__ == "__main__":
-    print("Démarrage de l'
+    print("Démarrage de l'agent...")
+    updates = get_nba_data()
+    print(f"Résultat envoyé : \n{updates}")
+    send_to_discord(updates)
