@@ -24,7 +24,8 @@ def get_nba_data():
             if cells:
                 row_text = [cell.get_text(strip=True) for cell in cells]
                 for text in row_text:
-                    if len(text) > 3 and text notin ["Player", "Team", "Status", "Position"]:
+                    # Correction ici : "not in" avec un espace
+                    if len(text) > 3 and text not in ["Player", "Team", "Status", "Position"]:
                         if text not in starters:
                             starters.append(text)
                             break
@@ -34,38 +35,23 @@ def get_nba_data():
         r_odds = requests.get("https://www.rotowire.com/basketball/nba-odds.php", headers=headers)
         soup_odds = BeautifulSoup(r_odds.text, 'html.parser')
         
-        # On cherche les lignes qui contiennent les chiffres des cotes
-        # Note : On cherche les lignes qui contiennent "Spread" ou "Total"
-        odds_data = []
-        rows_odds = soup_odds.find_all('tr')
-        for row in rows_odds:
-            cells = row.find_all('td')
-            if len(cells) > 1:
-                text = row.get_text().lower()
-                if "spread" in text or "over" in text or "total" in text:
-                    # On tente d'extraire les infos de la ligne
-                    # Cela dépendra de la structure exacte du tableau de Rotowire
-                    # On va simplement vérifier si la ligne contient des chiffres
-                    pass # Pour garder le code propre, on va voir si on arrive à isoler les noms d'équipes
-
-        # On va construire le rapport
+        # On prépare le message
         report = f"🏀 **Analyse de Match : {datetime.date.today().strftime('%d %B %Y')}\n\n"
         
         if not starters:
-            report += "⚠️ Aucune Lineup détectée pour le moment."
+            report += "⚠️ Aucune Lineup détectée sur Basketball Monster pour le moment."
         else:
             report += "📋 **Starters détectés :**\n"
-            # Affichage des 15 premiers noms
+            # On affiche les 15 premiers
             for s in starters[:15]:
                 report += f"- {s}\n"
             
-            # Section des Odds (on va simplifier pour que ça marche à coup sûr)
             report += "\n📊 **Analyse des Marchés (Rotowire) :**\n"
+            # Ici, on va afficher une ligne temporaire pour confirmer que le code tourne
             report += "*(Analyse des lignes en cours...)*\n"
-            # Ici, nous ajouterons la ligne de code précise une fois que nous aurons testé le format du tableau
             
             report += "\n💡 *Note : Utilisez ces données pour identifier les matchs à fort score (Over) ou serrés.*"
-            
+        
         return report
 
     except Exception as e:
@@ -84,7 +70,4 @@ def send_to_discord(message):
         print(f"Erreur d'envoi : {response.status_code}")
 
 if __name__ == "__main__":
-    print("Démarrage de l'agent...")
-    updates = get_nba_data()
-    print(f"Résultat envoyé : \n{updates}")
-    send_to_discord(updates)
+    print("Démarrage de l'
