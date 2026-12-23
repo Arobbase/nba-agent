@@ -3,117 +3,100 @@ from bs4 import BeautifulSoup
 import datetime
 
 # --- CONFIGURATION ---
-# REMPLACE BIEN CETTE LIGNE PAR TON RÉEL LIENC DISCORD
 DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1585278883161448448/i0XdOLk11es2W7aVVNIN5un8yidhtfZ1bDeZwOaTa4cXIjrvvTi247B3oOLMaUSo1UEj"
 
-def get_odds_data():
-    headers = {
-        "User-Agent": "Mozilla-5.0 (Macintosh; rv:10.0) Gecko/20100101 Firefox-89.0"
-    }
+def get_rotowire_data():
+    headers = {"User-Agent": "Mozilla-5.0 (Macintosh; rv:10.0) Gecko/20100101 Firefox-89.0"}
     try:
-        r_odds = requests.get("https://www.rotowire.com/basketball/nba-odds.php", headers=headers)
-        soup_odds = BeautifulSoup(r_odds.text, 'html.parser')
-        
-        odds_list = []
-        rows = soup_odds.find_all('tr')
+        r = requests.get("https://www.rotowire.com/basketball/nba-odds.php", headers=headers)
+        soup = BeautifulSoup(r.text, 'html.parser')
+        matches = []
+        rows = soup.find_all('tr')
         for row in rows:
             cells = row.find_all('td')
-            if len(cells) >= 3:
-                text_content = row.get_text(strip=True)
-                if "o/u" in text_content.lower() and "by" in text_content.lower():
-                    parts = text_content.split()
-                    try:
-                        idx_by = -1
-                        idx_ou = -1
-                        for i, p in enumerate(parts):
-                            if p.lower() == "by": idx_by = i
-                            if p.lower() == "o/u": idx_ou = i
-                        
-                        if idx_by != -1 and idx_ou != -1:
-                            match_info = " ".join(parts[:2])
-                            favorite = parts[idx_by-1]
-                            spread = parts[idx_by+1]
-                            total = parts[idx_ou+1]
-                            odds_list.append(f"{match_info} ➡️ **Favori:** {favorite} | **Spread:** {spread} | **Total:** {total}")
-                    except:
-                        continue
-        return odds_list[:10] # On garde les 10 plus importants
-    except Exception as e:
+            if len(cells) >= 3 and "o/u" in row.get_text().lower():
+                text = row.get_text(strip=True)
+                parts = text.split()
+                if "by" in parts and "o/u" in parts:
+                    idx_by = parts.index("by")
+                    idx_ou = parts.index("o/u")
+                    match_name = " ".join(parts[:2])
+                    fav = parts[idx_by-1]
+                    spread = parts[idx_by+1]
+                    total = parts[idx_ou+1]
+                    matches.append({"name": match_name, "fav": fav, "spread": spread, "total": total})
+        return matches
+    except:
         return []
 
-def get_nba_data():
-    headers = {
-        "User-Agent": "Mozilla-5.0 (Macintosh; rv:10.0) Gecko/20100101 Firefox-89.0"
-    }
-    
+def get_statspace_data():
+    headers = {"User-Agent": "Mozilla-5.0 (Macintosh; rv:10.0) Gecko/20100101 Firefox-89.0"}
     try:
-        # 1. Récupération des Lineups (Basketball Monster)
-        print("Analyse des Lineups par équipe...")
-        r_lineups = requests.get("https://basketballmonster.com/nbalineups.aspx", headers=headers)
-        soup_lineups = BeautifulSoup(r_lineups.text, 'html.parser')
-        
-        rows = soup_lineups.find_all('tr')
-        
-        # On va organiser les joueurs par équipe
-        teams_dict = {}
-        
+        r = requests.get("https://statspace.com/?sort=dk&view=wide", headers=headers)
+        soup = BeautifulSoup(r.text, 'html.parser')
+        rows = soup.find_all('tr')
+        players = []
         for row in rows:
             cells = row.find_all('td')
-            if cells:
-                row_data = [c.get_text(strip=True) for c in cells]
-                # On vérifie que c'est une ligne de joueur
-                if len(row_data) > 1 and row_data[0] != "Player" and row_data[0] != "Team":
-                    player_name = row_data[0]
-                    team_name = row_data[1]
-                    status = row_data[2]
-                    
-                    if player_name and team_name:
-                        if team_name not in teams_dict:
-                            teams_dict[team_name] = []
-                        if "Out" not in status:
-                            teams_dict[team_name].append(f"{player_name} ({status})")
+            if len(cells) >= 2:
+                name = cells[0].get_text(strip=True)
+                score = cells[1].get_text(strip=True)
+                if name and name != "Player":
+                    players.append({"name": name, "score": score})
+        # On trie par score (en essayant de convertir en nombre)
+        players.sort(key=lambda x: int(x['score'].replace('.','')) if x['score'].isdigit() else 0, reverse=True)
+        return players
+    except:
+        return []
 
-        # Construction du rapport
-        report = f"🏀 **Rapport Complet NBA : {datetime.date.today().strftime('%d %B %Y')}\n\n"
-        
-        if not teams_dict:
-            report += "⚠️ Aucune donnée de Lineup disponible pour le moment."
-        else:
-            report += "📋 **Lineups par équipe :**\n"
-            for team, players in teams_dict.items():
-                report += f"**{team}**\n"
-                for p in players[:10]: # On montre les 10 premiers par équipe
-                    report += f"  - {p}\n"
+def analyze_and_report():
+    print("Analyse en cours...")
+    
+    # 1. Analyse des Matchs
+    matches = get_rotowire_data()
+    report = f"🏀 **Analyse des Matchs du {datetime.date.today().strftime('%d %B %Y')}\n\n"
+    
+    if not matches:
+        report += "⚠️ Aucune donnée de match trouvée.\n"
+    else:
+        report += "🏟️ **Opportunités de Match :**\n"
+        for m in matches[:5]: # On montre les 5 premiers
+            # Logique de détection
+            is_high_score = "🔥 Haut Score" if int(m['total'].replace('.','')) > 225 else "⚖️ Standard"
+            is_tight = "🎯 Serré" if int(m['spread'].replace('.','')) < 5 else "📊 Écart Important"
             
-            report += "\n📊 **Analyse des Marchés (Rotowire) :**\n"
-            odds_info = get_odds_data()
-            if odds_info:
-                for info in odds_info:
-                    report += f"- {info}\n"
-            else:
-                report += "*(Aucune donnée de score trouvée sur la page)*\n"
-            
-            report += "\n💡 *Note : Utilisez le Spread pour identifier le favori et le Total pour le score attendu.*"
-        
-        return report
+            report += f"- {m['name']} | {is_tight} | {is_high_score} | Favori: {m['fav']} ({m['spread']})\n"
 
-    except Exception as e:
-        return f"⚠️ Erreur lors de l'analyse : {e}"
+    # 2. Sélection des 20 Joueurs
+    report += "\n👤 **Top 20 Joueurs (Statspace) :**\n"
+    players = get_statspace_data()
+    
+    if players:
+        for p in players[:20]:
+            report += f"- {p['name']} : {p['score']}\n"
+    else:
+        report += "*(Aucun joueur trouvé sur Statspace)*"
+    
+    return report
 
 def send_to_discord(message):
     if "TON_URL_WEBHOOK_ICI" in DISCORD_WEBHOOK_URL:
         print("ERREUR : Ajoute ton URL Discord !")
         return
-    
-    data = {"content": message}
-    response = requests.post(DISCORD_WEBHOOK_URL, json=data)
-    if response.status_code == 204 or response.status_code == 200:
-        print("Analyse envoyée avec succès !")
-    else:
-        print(f"Erreur d'envoi : {response.status_code}")
+    try:
+        # On s'assure que le message n'est pas trop long pour Discord
+        if len(message) > 2000:
+            message = message[:1900] + "..."
+        response = requests.post(DISCORD_WEBHOOK_URL, json={"content": message})
+        if response.status_code == 200 or response.status_code == 204:
+            print("Analyse envoyée avec succès !")
+        else:
+            print(f"Erreur Discord : {response.status_code}")
+    except Exception as e:
+        print(f"Erreur d'envoi : {e}")
 
 if __name__ == "__main__":
-    print("Démarrage de l'agent...")
-    updates = get_nba_data()
-    print(f"Résultat envoyé : \n{updates}")
-    send_to_discord(updates)
+    print("Démarrage de l'Agent Analyse...")
+    report = analyze_and_report()
+    print(f"Résultat : \n{report}")
+    send_to_discord(report)
