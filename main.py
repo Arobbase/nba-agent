@@ -3,6 +3,7 @@ from bs4 import BeautifulSoup
 import datetime
 
 # --- CONFIGURATION ---
+# REMPLACE BIEN CETTE LIGNE PAR TON RÉEL LIEN DISCORD
 DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1585278883161448448/i0XdOLk11es2W7aVVNIN5un8yidhtfZ1bDeZwOaTa4cXIjrvvTi247B3oOLMaUSo1UEj"
 
 def get_nba_data():
@@ -12,26 +13,28 @@ def get_nba_data():
     
     try:
         print("Analyse de Basketball Monster en cours...")
-        # On va chercher les lignes de départ
         r_response = requests.get("https://basketballmonster.com/nbalineups.aspx", headers=headers)
         r_soup = BeautifulSoup(r_response.text, 'html.parser')
         
-        # Débogage : On regarde combien de lignes sont trouvées
         rows = r_soup.find_all('tr')
         print(f"Nombre de lignes détectées : {len(rows)}")
         
         starters = []
         for row in rows:
-            # On cherche les lignes qui contiennent des noms de joueurs
             cells = row.find_all('td')
             if cells:
-                # On essaie de récupérer le texte de la cellule (nom du joueur)
-                name = cells[0].get_text(strip=True)
-                # On filtre pour ne prendre que les noms (évite les titres de colonnes)
-                if name and len(name) > 2 and name != "Player":
-                    starters.append(name)
+                # On va vérifier le texte de TOUTES les colonnes pour trouver un nom
+                row_text = [cell.get_text(strip=True) for cell in cells]
+                # On cherche une cellule qui contient un nom (souvent la 2ème ou 3ème colonne)
+                for text in row_text:
+                    # On veut des noms qui ont plus de 3 lettres et ne sont pas des titres de colonnes
+                    if len(text) > 3 and text not in ["Player", "Team", "Status", "Position"]:
+                        if text not in starters:
+                            starters.append(text)
+                            break
         
-        print(f"Joueurs trouvés : {starters[:10]}") # On affiche les 10 premiers
+        # On affiche ce qu'on a trouvé pour le debug
+        print(f"Joueurs trouvés : {starters[:10]}")
 
         report = f"🏀 **Analyse des Lineups - {datetime.date.today().strftime('%d %B %Y')}\n\n"
         
@@ -39,11 +42,11 @@ def get_nba_data():
             report += "⚠️ Aucun joueur détecté sur Basketball Monster pour le moment."
         else:
             report += "🌟 **Starters détectés :**\n"
-            # On affiche les 10 premiers pour ne pas encombrer Discord
-            for player in starters[:10]:
+            # On affiche les 15 premiers pour avoir une bonne vue d'ensemble
+            for player in starters[:15]:
                 report += f"- {player}\n"
             
-            report += "\n💡 *Le robot a réussi à lire les lignes. Prochaine étape : Connecter les scores de Statspace.*"
+            report += "\n💡 *Le robot a réussi à lire les noms. Prochaine étape : Connecter les scores de Statspace.*"
         
         return report
 
@@ -52,7 +55,7 @@ def get_nba_data():
 
 def send_to_discord(message):
     # Sécurité pour éviter l'erreur si l'URL est mal copiée
-    if "https://discord.com/api/webhooks/1585278883161448448/i0XdOLk11es2W7aVVNIN5un8yidhtfZ1bDeZwOaTa4cXIjrvvTi247B3oOLMaUSo1UEj" in DISCORD_WEBHOOK_URL:
+    if "TON_URL_WEBHOOK_ICI" in DISCORD_WEBHOOK_URL:
         print("ERREUR : Tu as oublié de mettre ton URL Discord dans le code !")
         return
 
