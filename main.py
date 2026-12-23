@@ -1,38 +1,52 @@
 import requests
 from bs4 import BeautifulSoup
 import datetime
+import time
 
 # --- CONFIGURATION ---
+# REMPLACE BIEN CETTE LIGNE PAR TON RÉEL LIENC DISCORD
 DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1585278883161448448/i0XdOLk11es2W7aVVNIN5un8yidhtfZ1bDeZwOaTa4cXIjrvvTi247B3oOLMaUSo1UEj"
 
 def get_stats_from_statspace():
     headers = {
         "User-Agent": "Mozilla/5.0 (Macintosh; rv:10.0) Gecko/20100101 Firefox/89.0"
     }
+    # Utilisation de la page précise que tu as fournie
+    url = "https://statspace.com/?sort=dk&view=wide"
+    
+    print(f"Tentative de récupération des scores sur : {url}")
     try:
-        r = requests.get("https://statspace.com/", headers=headers)
-        soup = BeautifulSoup(r.text, 'html.parser')
-        stats_data = {}
+        response = requests.get(url, headers=headers, timeout=10)
+        soup = BeautifulSoup(response.text, 'html.parser')
         
-        # On cherche les lignes du tableau de scores
+        # DEBUG : On regarde combien de lignes le robot voit
         rows = soup.find_all('tr')
+        print(f"Nombre de lignes détectées par le robot : {len(rows)}")
+        
+        stats_map = {}
+        
+        # On parcourt les lignes pour trouver les noms et les scores DK
         for row in rows:
             cells = row.find_all('td')
             if len(cells) > 1:
-                name_cell = cells[0].get_text(strip=True)
-                # On cherche la cellule qui contient "DK"
-                dk_value = ""
+                # On essaie de récupérer le nom (souvent la 1ère colonne)
+                name_text = cells[0].get_text(strip=True)
+                
+                # On cherche la colonne DK
+                dk_value = "N/A"
                 for cell in cells:
                     if "DK" in cell.get_text():
+                        # On nettoie la valeur (on enlève "DK" et les espaces)
                         dk_value = cell.get_text(strip=True).replace("DK", "").strip()
                         break
                 
-                if name_cell and dk_value:
-                    # On stocke le nom (en minuscule pour faciliter la recherche)
-                    stats_data[name_cell.lower()] = dk_value
-        return stats_data
+                if name_text and name_text != "Player":
+                    # On stocke en minuscule pour faciliter la comparaison
+                    stats_map[name_text.lower()] = dk_value
+        
+        return stats_map
     except Exception as e:
-        print(f"Erreur Statspace : {e}")
+        print(f"Erreur lors du scraping de Statspace : {e}")
         return {}
 
 def get_nba_data():
@@ -43,7 +57,7 @@ def get_nba_data():
     try:
         print("Analyse de Basketball Monster...")
         r_response = requests.get("https://basketballmonster.com/nbalineups.aspx", headers=headers)
-        r_soup = BeautifulSoup(r_response.text, 'html.parser')
+        r_soup = BeautifulSoup(r_ponse.text, 'html.parser')
         
         rows = r_soup.find_all('tr')
         starters = []
@@ -57,36 +71,42 @@ def get_nba_data():
                             starters.append(text)
                             break
         
-        print(f"Starters détectés : {starters}")
+        print(f"Starters identifiés : {starters}")
 
-        print("Récupération des scores sur Statspace...")
+        # On appelle la fonction pour Stats
         stats_map = get_stats_from_statspace()
-
+        
         report = f"🏀 **NBA Lineup & Opportunity Report**\n\n"
         
         if not starters:
-            report += "⚠️ Aucun joueur détecté sur Basketball Monster."
+            report += "⚠️ Aucun Starter détecté sur Basketball Monster."
         else:
-            report += "📋 **Lineups Détectées :**\n"
+            report += "📋 **Starters identifiés :**\n"
             for s in starters[:15]:
                 report += f"- {s}\n"
             
-            report += "\n🔥 **Opportunités (Outsiders / High Score) :**\n"
-            found_opportunities = False
+            report += "\n🔥 **Analyse des Scores (DK) :**\n"
+            found_any = False
             
-            # On compare chaque starter avec les données de Statspace
             for s in starters:
+                # On cherche si le nom du starter existe dans la base Statspace
+                found_score = False
                 for name_in_stats, score in stats_map.items():
-                    # Si le nom du starter est contenu dans le nom de Statspace (ou inversement)
+                    # Correspondance intelligente (si le nom est contenu dans la chaîne)
                     if s.lower() in name_in_stats or name_in_stats in s.lower():
-                        report += f"✅ **{s}** : {score} DK\n"
-                        found_opportunities = True
+                        report += f"✅ **{s}** : {score}\n"
+                        found_score = True
                         break
+                
+                if not found_score:
+                    # Si on ne trouve pas le score, on affiche quand même le nom
+                    report += f"- {s} : *Score non trouvé*\n"
+                    found_any = False # On ne met pas faux ici, juste pour le log
             
-            if not found_opportunities:
-                report += "*(Aucun score matching trouvé pour les starters actuels)*"
+            if not found_any:
+                report += "\n⚠️ Aucun score matching trouvé pour les joueurs actuels."
             
-            report += "\n💡 *Note : Les scores proviennent de la colonne DK sur Statspace.*"
+            report += "\n💡 *Source : Basketball Monster / Statspace*"
         
         return report
 
@@ -108,5 +128,5 @@ def send_to_discord(message):
 if __name__ == "__main__":
     print("Démarrage de l'agent...")
     updates = get_nba_data()
-    print(f"Résultat : \n{updates}")
+    print(f"Résultat envoyé : \n{updates}")
     send_to_discord(updates)
