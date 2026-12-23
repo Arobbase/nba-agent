@@ -51,8 +51,13 @@ def get_nba_data():
         return f"⚠️ Erreur lors de l'analyse : {e}"
 
 def send_to_discord(message):
+    # Sécurité pour éviter l'erreur si l'URL est mal copiée
+    if "https://discord.com/api/webhooks/1585278883161448448/i0XdOLk11es2W7aVVNIN5un8yidhtfZ1bDeZwOaTa4cXIjrvvTi247B3oOLMaUSo1UEj" in DISCORD_WEBHOOK_URL:
+        print("ERREUR : Tu as oublié de mettre ton URL Discord dans le code !")
+        return
+
     data = {"content": message}
-    response = requests.post(https://discord.com/api/webhooks/1585278883161448448/i0XdOLk11es2W7aVVNIN5un8yidhtfZ1bDeZwOaTa4cXIjrvvTi247B3oOLMaUSo1UEj, json=data)
+    response = requests.post(DISCORD_WEBHOOK_URL, json=data)
     if response.status_code == 204 or response.status_code == 200:
         print("Analyse envoyée avec succès !")
     else:
