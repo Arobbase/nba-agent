@@ -4,7 +4,7 @@ import datetime
 
 # --- CONFIGURATION ---
 # REMPLACE BIEN CETTE LIGNE PAR TON RÉEL LIENC DISCORD
-DISCORD_WEBHOOK_URL = "TON_URL_WEBHOOK_ICI"
+DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1585278883161448448/i0XdOLk11es2W7aVVNIN5un8yidhtfZ1bDeZwOaTa4cXIjrvvTi247B3oOLMaUSo1UEj"
 
 def get_odds_data():
     headers = {
