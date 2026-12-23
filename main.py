@@ -52,7 +52,7 @@ def get_nba_data():
 
 def send_to_discord(message):
     data = {"content": message}
-    response = requests.post(DISCORD_WEBHOOK_URL, json=data)
+    response = requests.post(https://discord.com/api/webhooks/1585278883161448448/i0XdOLk11es2W7aVVNIN5un8yidhtfZ1bDeZwOaTa4cXIjrvvTi247B3oOLMaUSo1UEj, json=data)
     if response.status_code == 204 or response.status_code == 200:
         print("Analyse envoyée avec succès !")
     else:
