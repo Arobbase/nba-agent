@@ -11,46 +11,39 @@ def get_nba_data():
     }
     
     try:
-        print("Connexion à Rotowire...")
-        r_response = requests.get("https://www.rotowire.com/basketball/nba-lineups.php", headers=headers)
+        print("Analyse de Basketball Monster en cours...")
+        # On va chercher les lignes de départ
+        r_response = requests.get("https://basketballmonster.com/nbalineups.aspx", headers=headers)
         r_soup = BeautifulSoup(r_response.text, 'html.parser')
         
-        # --- DEBUG ---
-        # On va afficher le nombre de lignes trouvées pour savoir si la page est bien chargée
+        # Débogage : On regarde combien de lignes sont trouvées
         rows = r_soup.find_all('tr')
-        print(f"Nombre de lignes détectées sur la page : {len(rows)}")
+        print(f"Nombre de lignes détectées : {len(rows)}")
         
-        if len(rows) == 0:
-            return "⚠️ Le site ne semble pas avoir chargé de données. Vérifiez si le site bloque les robots."
-
         starters = []
         for row in rows:
-            text = row.get_text().lower()
-            # On cherche "starter" dans les lignes
-            if 'starter' in text:
-                cells = row.find_all('td')
-                if cells:
-                    # On récupère le nom du joueur
-                    name = cells[1].get_text(strip=True)
-                    if name and name != "Player":
-                        starters.append(name)
+            # On cherche les lignes qui contiennent des noms de joueurs
+            cells = row.find_all('td')
+            if cells:
+                # On essaie de récupérer le texte de la cellule (nom du joueur)
+                name = cells[0].get_text(strip=True)
+                # On filtre pour ne prendre que les noms (évite les titres de colonnes)
+                if name and len(name) > 2 and name != "Player":
+                    starters.append(name)
         
-        print(f"Joueurs détectés : {starters}")
+        print(f"Joueurs trouvés : {starters[:10]}") # On affiche les 10 premiers
 
-        # 2. Récupération des scores sur Statspace
-        s_response = requests.get("https://statspace.com/", headers=headers)
-        s_soup = BeautifulSoup(s_response.text, 'html.parser')
-        
         report = f"🏀 **Analyse des Lineups - {datetime.date.today().strftime('%d %B %Y')}\n\n"
         
         if not starters:
-            report += "Aucun Starter détecté pour le moment sur la page Rotowire."
+            report += "⚠️ Aucun joueur détecté sur Basketball Monster pour le moment."
         else:
             report += "🌟 **Starters détectés :**\n"
+            # On affiche les 10 premiers pour ne pas encombrer Discord
             for player in starters[:10]:
                 report += f"- {player}\n"
             
-            report += "\n💡 *Le script a bien identifié les joueurs. Prochaine étape : lier les scores de Statspace.*"
+            report += "\n💡 *Le robot a réussi à lire les lignes. Prochaine étape : Connecter les scores de Statspace.*"
         
         return report
 
@@ -68,5 +61,5 @@ def send_to_discord(message):
 if __name__ == "__main__":
     print("Démarrage de l'agent...")
     updates = get_nba_data()
-    print(f"Résultat : {updates}")
+    print(f"Résultat : \n{updates}")
     send_to_discord(updates)
